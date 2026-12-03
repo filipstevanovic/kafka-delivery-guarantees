@@ -1,0 +1,40 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: order-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      # --- Delivery-guarantee knobs, explained ---
+      # acks=all: the leader waits for every in-sync replica to write the record before
+      # acknowledging it. Weaker settings (acks=1, acks=0) trade durability for latency.
+      acks: all
+      properties:
+        # enable.idempotence=true gives each producer a PID + per-partition sequence number,
+        # so the broker can detect and drop duplicate writes caused by the producer's own
+        # retries (e.g. an ack is lost on the network even though the write succeeded). This
+        # is what "exactly-once producing" actually means - it says nothing about consumers.
+        enable.idempotence: true
+        # With idempotence on, Kafka enforces retries > 0 and max.in.flight <= 5 anyway; set
+        # explicitly here for clarity. Keeping max.in.flight <= 5 is what lets the idempotent
+        # producer still guarantee per-partition ordering even while pipelining requests.
+        retries: 2147483647
+        max.in.flight.requests.per.connection: 5
+        delivery.timeout.ms: 120000
+        # Don't embed this service's fully-qualified class name in message headers - it would
+        # couple every consumer's deserializer to order-service's package structure.
+        spring.json.add.type.headers: false
+
+app:
+  topics:
+    orders-created: orders.created
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

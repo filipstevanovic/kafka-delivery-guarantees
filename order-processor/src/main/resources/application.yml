@@ -1,0 +1,40 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: order-processor
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: order-processor
+      auto-offset-reset: earliest
+      # Irrelevant once a transaction manager is attached (see producer.transaction-id-prefix
+      # below): offsets are committed as part of the Kafka transaction, not via auto-commit.
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.fstevanovic.deliveryguarantees.common.events
+        spring.json.value.default.type: com.fstevanovic.deliveryguarantees.common.events.OrderCreatedEvent
+        spring.json.use.type.headers: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      # Setting this prefix is what makes Spring Boot auto-configure a KafkaTransactionManager
+      # and, in turn, wire it into the @KafkaListener container below - that's the entire
+      # mechanism behind the read-process-write exactly-once pattern in OrderValidationListener.
+      transaction-id-prefix: order-processor-tx-
+      properties:
+        spring.json.add.type.headers: false
+
+app:
+  topics:
+    orders-created: orders.created
+    orders-validated: orders.validated
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

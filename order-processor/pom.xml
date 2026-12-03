@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.fstevanovic</groupId>
+        <artifactId>kafka-delivery-guarantees</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>order-processor</artifactId>
+    <packaging>jar</packaging>
+    <name>order-processor</name>
+    <description>
+        Consumes orders.created and republishes orders.validated inside a single Kafka
+        transaction - the classic "read-process-write" exactly-once pattern. Either the
+        consumed offset commit and the produced record both happen, or neither does.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.fstevanovic</groupId>
+            <artifactId>common-events</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- Spring Boot 4 modularized autoconfiguration: KafkaAutoConfiguration now lives in
+             org.springframework.boot.kafka.autoconfigure, shipped by this starter - plain
+             "spring-kafka" no longer brings it. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+        <!-- Known Boot 4 gap (spring-projects/spring-boot#48880): spring-boot-starter-kafka
+             alone does not pull in TransactionAutoConfiguration, so the KafkaTransactionManager
+             that spring.kafka.producer.transaction-id-prefix is supposed to trigger never gets
+             created without this. Required for OrderValidationListener's read-process-write
+             exactly-once pattern to actually work. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-transaction</artifactId>
+        </dependency>
+        <!-- spring-kafka's Json(De)serializer wraps a classic Jackson 2 ObjectMapper; Boot 4's
+             own starters bring Jackson 3 (tools.jackson.*) instead, so classic Jackson 2 needs
+             to be declared explicitly here. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Real Kafka broker (transactions need one) for the integration test. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>order-processor</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

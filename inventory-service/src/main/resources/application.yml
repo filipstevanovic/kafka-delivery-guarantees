@@ -1,0 +1,43 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: inventory-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/inventory
+    username: ${DB_USERNAME:inventory}
+    password: ${DB_PASSWORD:inventory}
+  jpa:
+    hibernate:
+      # Flyway owns the schema; Hibernate only ever validates it matches the entities. Letting
+      # Hibernate auto-generate DDL in a real service is how you end up with schema drift nobody
+      # can explain.
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    # Used both by the auto-configured KafkaTemplate (DLT publishing) and by the three custom
+    # ConcurrentKafkaListenerContainerFactory beans in KafkaConsumerConfig.
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+
+app:
+  topics:
+    orders-validated: orders.validated
+
+demo:
+  # Set to false to disable the deterministic first-attempt failure and see all three listeners
+  # behave identically (no redeliveries at all).
+  failure-simulation: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

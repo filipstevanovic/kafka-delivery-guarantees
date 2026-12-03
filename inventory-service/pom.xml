@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.fstevanovic</groupId>
+        <artifactId>kafka-delivery-guarantees</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>inventory-service</artifactId>
+    <packaging>jar</packaging>
+    <name>inventory-service</name>
+    <description>
+        Consumes orders.validated three times, once per consumer group, each wired with a
+        different offset-commit strategy: at-most-once, naive at-least-once, and an
+        at-least-once delivery made idempotent via a dedup table. Same input stream, three
+        different correctness outcomes visible in Postgres - the whole point of this module.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.fstevanovic</groupId>
+            <artifactId>common-events</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <!-- Spring Boot 4 modularized autoconfiguration: KafkaAutoConfiguration now lives in
+             org.springframework.boot.kafka.autoconfigure, shipped by this starter - plain
+             "spring-kafka" no longer brings it, which is why the three custom
+             ConcurrentKafkaListenerContainerFactory beans below still need this on the
+             classpath (for KafkaProperties / KafkaTemplate autoconfiguration to exist at all). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+        <!-- Spring Boot 4's own web/jackson starter pulls Jackson 3 (tools.jackson.*), but
+             spring-kafka's JsonSerializer/JsonDeserializer are still built on classic Jackson 2
+             (com.fasterxml.jackson.*) and need it on the classpath explicitly - it is no longer
+             a transitive freebie from spring-boot-starter-web. Version comes from Boot's BOM. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
+        <!-- Same Spring Boot 4 modularization story as Kafka above: plain flyway-core (or even
+             flyway-database-postgresql) pulls in the Flyway library but not the autoconfiguration
+             that actually runs migrations on startup - that now lives in its own
+             spring-boot-flyway module, shipped by this starter. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Real Postgres and a real Kafka broker for the integration tests (versions come from
+             the Spring Boot BOM). Containers are started by hand in AbstractIntegrationTest. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>inventory-service</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
